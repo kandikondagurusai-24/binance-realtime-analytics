@@ -1,56 +1,67 @@
--- Real-Time Market Analytics: SQL analysis queries
--- Load market_summary.csv into a table named market_summary first.
+-- Real-Time Market Analytics: beginner-level SQL queries
+-- Load market_summary.csv into a table named market_summary first
+-- (run setup_mysql.sql).
 -- Columns: timestamp, symbol, avg_price, high_price, low_price,
 --          last_price, volume, trade_count, price_change_pct
 
--- 1. Latest price per coin
-SELECT symbol, last_price, timestamp
+-- 1. See all the data (first 20 rows)
+SELECT *
 FROM market_summary
-WHERE (symbol, timestamp) IN (
-    SELECT symbol, MAX(timestamp) FROM market_summary GROUP BY symbol
-);
+LIMIT 20;
 
--- 2. Which coin moved the most in the last hour?
+-- 2. Latest records first
+SELECT timestamp, symbol, last_price, volume
+FROM market_summary
+ORDER BY timestamp DESC
+LIMIT 10;
+
+-- 3. Only Bitcoin records
+SELECT timestamp, avg_price, last_price, volume
+FROM market_summary
+WHERE symbol = 'BTCUSDT'
+ORDER BY timestamp DESC
+LIMIT 10;
+
+-- 4. Average price of each coin
+SELECT symbol, AVG(avg_price) AS average_price
+FROM market_summary
+GROUP BY symbol;
+
+-- 5. Highest and lowest price of each coin
 SELECT symbol,
-       ROUND(AVG(price_change_pct), 4) AS avg_change_pct,
-       ROUND(SUM(volume), 2)           AS total_volume,
-       SUM(trade_count)                AS total_trades
+       MAX(high_price) AS highest_price,
+       MIN(low_price)  AS lowest_price
 FROM market_summary
-WHERE timestamp >= NOW() - INTERVAL 1 HOUR
-GROUP BY symbol
-ORDER BY ABS(avg_change_pct) DESC;
+GROUP BY symbol;
 
--- 3. Busiest minute (highest trade count)
-SELECT timestamp, symbol, trade_count, volume
+-- 6. Total volume and total trades of each coin
+SELECT symbol,
+       SUM(volume)      AS total_volume,
+       SUM(trade_count) AS total_trades
+FROM market_summary
+GROUP BY symbol
+ORDER BY total_volume DESC;
+
+-- 7. Busiest minutes (most trades)
+SELECT timestamp, symbol, trade_count
 FROM market_summary
 ORDER BY trade_count DESC
 LIMIT 10;
 
--- 4. 15-minute moving average price per coin (window function)
-SELECT timestamp, symbol, avg_price,
-       ROUND(AVG(avg_price) OVER (
-           PARTITION BY symbol
-           ORDER BY timestamp
-           ROWS BETWEEN 14 PRECEDING AND CURRENT ROW
-       ), 4) AS moving_avg_15m
+-- 8. Minutes where the price went up
+SELECT timestamp, symbol, price_change_pct
 FROM market_summary
-ORDER BY symbol, timestamp;
+WHERE price_change_pct > 0
+ORDER BY price_change_pct DESC
+LIMIT 10;
 
--- 5. Volatility: average high-low range per coin
-SELECT symbol,
-       ROUND(AVG(high_price - low_price), 4) AS avg_range,
-       ROUND(MAX(high_price - low_price), 4) AS max_range
+-- 9. How many records for each coin
+SELECT symbol, COUNT(*) AS total_records
 FROM market_summary
 GROUP BY symbol;
 
--- 6. Rank coins by total volume each hour
-SELECT DATE_FORMAT(timestamp, '%Y-%m-%d %H:00') AS hour_bucket,
-       symbol,
-       ROUND(SUM(volume), 2) AS hourly_volume,
-       RANK() OVER (
-           PARTITION BY DATE_FORMAT(timestamp, '%Y-%m-%d %H:00')
-           ORDER BY SUM(volume) DESC
-       ) AS volume_rank
+-- 10. Coins with average volume above 10
+SELECT symbol, AVG(volume) AS average_volume
 FROM market_summary
-GROUP BY hour_bucket, symbol
-ORDER BY hour_bucket, volume_rank;
+GROUP BY symbol
+HAVING AVG(volume) > 10;
