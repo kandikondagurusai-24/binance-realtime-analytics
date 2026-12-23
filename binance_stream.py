@@ -1,20 +1,3 @@
-"""
-Real-Time Market Analytics - Binance live trade stream
-------------------------------------------------------
-Connects to Binance public WebSocket (no API key needed),
-collects live trades for BTC/ETH/BNB, aggregates them every
-60 seconds, saves the summary to market_summary.csv, and
-optionally pushes each summary row to a Power BI streaming
-dataset so the dashboard updates automatically.
-
-Setup:
-    pip install websockets requests
-    python binance_stream.py
-
-Optional Power BI push:
-    Set the environment variable POWERBI_PUSH_URL to the push
-    URL from your Power BI streaming dataset, then run again.
-"""
 
 import asyncio
 import csv
@@ -35,7 +18,6 @@ CSV_FILE = "market_summary.csv"
 PUSH_URL = os.environ.get("POWERBI_PUSH_URL", "")
 AGGREGATE_SECONDS = 60
 
-# trades[symbol] = list of (price, quantity)
 trades = defaultdict(list)
 
 
@@ -88,7 +70,7 @@ async def aggregator():
 
 
 async def listener():
-    while True:  # auto-reconnect if the connection drops
+    while True:  
         try:
             async with websockets.connect(STREAM_URL) as ws:
                 print("Connected to Binance live stream. Collecting trades...", flush=True)
@@ -98,7 +80,7 @@ async def listener():
                     symbol = data.get("s", "").lower()
                     price = float(data.get("p", 0))
                     qty = float(data.get("q", 0))
-                    if symbol and price > 0 and qty > 0:  # basic cleaning
+                    if symbol and price > 0 and qty > 0: 
                         trades[symbol].append((price, qty))
         except Exception as exc:
             print("Connection lost, reconnecting in 5s:", exc)
